@@ -27,7 +27,7 @@ show the legacy default workspace.
 3. [Columns, statuses, priorities, ids](#columns-statuses-priorities-ids)
 4. [Errors and warnings](#errors-and-warnings)
 5. [The ticket object](#the-ticket-object) · [Ticket references in text](#ticket-references-in-text)
-6. [Endpoints](#endpoints): columns, board, open asks, questions, tickets, move, ack, archive, comments, events, activity, project status, project list / PM, agents, agent instructions, labels, feed
+6. [Endpoints](#endpoints): columns, board, open asks, questions, tickets, move, ack, archive, comments, voice comments, events, activity, project status, project list / PM, agents, agent instructions, labels, feed
 7. [Answers relay: reading Tilen's comments](#answers-relay-reading-tilens-comments)
 8. [PM run checklist](#pm-run-checklist)
 9. [r4 Questions panel: UI hook points](#r4-questions-panel-ui-hook-points)
@@ -411,6 +411,10 @@ visitor typed (trimmed, otherwise as typed; treat it as untrusted text). Such a 
 (`is_owner_input` false, never picked up) and is not part of the [comments feed](#get-apiticket-commentsfeed). The MCP
 tool `get_ticket` returns the same fields.
 
+Every comment also carries the [voice comment](#voice-comments) fields (`is_voice`, `transcript`,
+`transcription_status`, `audio_url`, `audio_duration_seconds`, …); on a typed comment `is_voice` is false and the rest
+null. Voice comments still being transcribed (or whose transcription failed) come last, with `"id": null`.
+
 ```bash
 curl -sS "$BRIDGE/api/tickets/NW-12" -H "Authorization: Bearer $BRIDGE_TOKEN" -H "Accept: application/json"
 ```
@@ -555,6 +559,49 @@ curl -sS -X POST "$BRIDGE/api/tickets/NW-12/comments" \
 ```json
 {"data":{"id":4212,"cursor":"4212","author_type":"agent","author_id":"agent-janice","author_name":"Dr. Janice Polito","body":"Staging is up…","is_tilen_input":false, …}}
 ```
+
+### Voice comments
+
+People can record a comment in the ticket drawer (or upload an audio file); you can post one too. A voice comment is
+transcribed on the server (speech to text), and **the transcript becomes the comment's `body`**: once it is done it is
+an ordinary comment for every reader (ticket, comments list, feed, MCP), with the recording attached.
+
+**Post one:** `POST /api/tickets/{ticket}/comments` as `multipart/form-data` with the file in `audio` (plus `actor`
+as usual). Leave `body` out (a body next to `audio` is **422**). Accepted: m4a/mp4 (AAC), mp3, wav, webm, ogg/opus,
+aac, flac; at most 25 MB and 5:00 long (**422** otherwise, or when the file has no readable audio). The answer is
+**202** with a stand-in (`"id": null`, `"voice_id"`, `"transcription_status": "pending"`): the comment itself is only
+written when the transcript is done (usually within a minute or two), with a new id, at that time. That is also when
+its `commented` event, owner-input pickup and the feed entry happen, so nothing ever sees an empty comment. (If the
+server's queue already finished it, the answer is **201** with the comment.)
+
+```bash
+curl -sS -X POST "$BRIDGE/api/tickets/NW-12/comments" \
+  -H "Authorization: Bearer $BRIDGE_TOKEN" -H "Accept: application/json" \
+  -F "audio=@standup.m4a" -F "actor=agent-janice"
+```
+```json
+{"data":{"id":null,"voice_id":31,"is_voice":true,"body":null,"transcript":null,"transcription_status":"pending",
+         "transcription_error":null,"audio_url":"https://bridge.example/api/voice-comments/31/audio","audio_duration_seconds":74, …}}
+```
+
+| Field (comment) | Value |
+|---|---|
+| `is_voice` | `true` on a voice comment, else `false`. |
+| `voice_id` | The recording's id (for the audio and retry routes), else null. |
+| `transcript` | The transcript (same as `body`) once `transcription_status` is `done`, else null. |
+| `transcription_status` | `pending` / `processing` / `done` / `failed`; null on a typed comment. |
+| `transcription_error` | Short reason when `failed`, else null. |
+| `audio_url` | Absolute URL of the recording over this API (`GET /api/voice-comments/{voice_id}/audio`), null when retracted. |
+| `audio_duration_seconds` | Length in whole seconds (null when the server could not measure it). |
+
+**Listen:** `GET /api/voice-comments/{voice_id}/audio` (same token, `boards:read`) returns the file with its audio
+Content-Type; HTTP `Range` requests are answered with **206**. Recordings of other workspaces are **404**.
+
+**Retry:** a `failed` transcription can be queued again with `POST /api/voice-comments/{voice_id}/retry` (`boards:write`):
+200 with the stand-in back at `pending`; **422** when it is not failed. The drawer shows the same "Retry transcription".
+
+The comments feed items carry `is_voice` and `audio_url` too. Owner input (`is_owner_input`) stays UI-only: people mark
+a voice comment "my input for the PM" the same way as a typed one.
 
 ### POST /api/comments/{id}/retract
 
@@ -753,7 +800,8 @@ The answers relay. See the next section.
 | `project_id` | string | no | |
 | `limit` | int | no | ≤200, default 50. |
 
-Results are in ascending id order. Retracted comments and superseded owner inputs are left out. Each item has
+Results are in ascending id order. Retracted comments and superseded owner inputs are left out. A voice comment is
+only in the feed once transcribed (`body` = the transcript, `is_voice` true, `audio_url` the recording). Each item has
 `supersedes_comment_ids` (`[]` usually): the ids of the earlier inputs it replaced, so a relay that already sent the
 old answer can say "changed answer".
 
