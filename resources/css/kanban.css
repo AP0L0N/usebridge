@@ -438,6 +438,20 @@
   .compose .rte .qta a{color:var(--a-ink);text-decoration:underline}
   .compose .rte .qta p.is-editor-empty:first-child::before{content:attr(data-placeholder);float:left;height:0;color:var(--a-ink-400);pointer-events:none}
   .compose .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  /* voice comments: recorder under the composer, marker + player in the thread (static: no animation) */
+  .vrec{display:flex;flex-direction:column;gap:8px}
+  .vrec-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .vrec-acts .gbtn{margin-left:-12px}.vrec-acts .gbtn+.gbtn{margin-left:0}
+  .vrec-clip .vrec-acts .gbtn{margin-left:0}
+  .vrec-live{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--a-line);border-radius:var(--radius-md);background:var(--a-surface)}
+  .vrec-live .btn{margin-left:auto}
+  .vrec-dot{width:10px;height:10px;border-radius:50%;background:var(--a-risk);flex:none}
+  .vrec-time{font:500 14px/1.3 var(--font-mono);color:var(--a-ink);font-variant-numeric:tabular-nums}
+  .vrec-clip{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--a-line);border-radius:var(--radius-md);background:var(--a-surface)}
+  .vrec audio,.cm .vplay{display:block;width:100%;max-width:420px;height:40px}
+  .vrec .err-line,.vrec .ok-line{margin:0}
+  .cm .vretry{margin-left:-12px}
+  .cm .vtag,.cm.tl .bub .role.vtag{background:var(--a-paper);color:var(--a-ink-600);font-variant-numeric:tabular-nums}
   /* side panel: ticket fields */
   .flds{background:var(--a-surface);border:1px solid var(--a-line);border-radius:var(--radius-md);display:flex;flex-direction:column;width:100%}
   .flds .fh{padding:14px 16px;font:500 16px/1.35 var(--font-ui);letter-spacing:-0.01em;color:var(--a-ink)}

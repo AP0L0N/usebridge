@@ -1,5 +1,6 @@
 import { Fragment, Suspense, createContext, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { router } from '@inertiajs/react';
 import { MarkdownBody } from '../MarkdownBody';
 import { RefTemplate, RefText, SLOT, refsToPlain } from '../TicketRefs';
 import {
@@ -18,6 +19,7 @@ import {
 import { COMPOSER_INPUT_DEFAULT } from '../../lib/composer';
 import { ticketNavStep, type TicketNeighbours } from '../../lib/ticketNav';
 import { PublicCommentItem, ShareLinksField } from './ShareLinks';
+import { VoiceRecorder, clock } from './VoiceRecorder';
 
 type Props = {
   detail: Detail | null;
@@ -105,7 +107,12 @@ function useDirty(field: string, dirty: boolean) {
 }
 
 /** Which draft the discard dialog talks about. */
-const DISCARD_COPY: Record<string, 'note' | 'comment' | 'desc'> = { reply: 'note', composer: 'comment', description: 'desc', labels: 'desc' };
+const DISCARD_COPY: Record<string, 'note' | 'comment' | 'desc'> = { reply: 'note', composer: 'comment', voice: 'comment', description: 'desc', labels: 'desc' };
+
+/** How often the open ticket reloads while one of its voice comments is still being transcribed. */
+const VOICE_POLL_MS = 5000;
+
+const isTranscribing = (c: Comment) => !!c.is_voice && (c.transcription_status === 'pending' || c.transcription_status === 'processing');
 
 export function TicketDetail({ detail, fallback, project, people, labels, columns, now, mobile, onClose, onStatus, onChanged, onArchived, back, nav }: Props) {
   const t: Ticket = detail ?? fallback;
@@ -161,6 +168,20 @@ export function TicketDetail({ detail, fallback, project, people, labels, column
 
   const pm = project.pm_name;
   const pmFirst = firstName(pm) || 'the PM';
+
+  // Voice comments being transcribed: reload just the ticket every few seconds until none is left, then the board once
+  // (comment count, card line).
+  const transcribing = detail?.comments.filter(isTranscribing).length ?? 0;
+  const wasTranscribing = useRef(transcribing);
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
+  useEffect(() => {
+    if (wasTranscribing.current > transcribing) onChangedRef.current();
+    wasTranscribing.current = transcribing;
+    if (!transcribing) return;
+    const id = window.setInterval(() => router.reload({ only: ['ticket'], async: true } as never), VOICE_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [transcribing]);
 
   const patch = async (body: Record<string, unknown>) => {
     try {
@@ -288,7 +309,7 @@ export function TicketDetail({ detail, fallback, project, people, labels, column
               <section aria-labelledby="th-h">
                 <h2 className="kb-sect" id="th-h">{tr('ticket.comments')} <span className="cnt">{t.comment_count}</span></h2>
                 {detail
-                  ? <Thread d={detail} project={project} people={people} columns={columns} now={now} seenAt={seenAt ?? null} unread={unreadAtOpen} />
+                  ? <Thread d={detail} project={project} people={people} columns={columns} now={now} seenAt={seenAt ?? null} unread={unreadAtOpen} onChanged={onChanged} />
                   : <p className="hint" role="status">{tr('ticket.comments.loading')}</p>}
                 <Composer t={t} slug={project.slug} pmFirst={pmFirst} onSent={onChanged} />
               </section>
@@ -434,7 +455,7 @@ const answeredAt = (iso: string | null, now: string): string => {
 };
 
 /** The current input comment on this ticket (for the SENT state); superseded ones never count. */
-const latestInput = (d: Detail | null): Comment | undefined => [...(d?.comments ?? [])].reverse().find((c) => c.is_owner_input && !c.retracted && !c.superseded);
+const latestInput = (d: Detail | null): Comment | undefined => [...(d?.comments ?? [])].reverse().find((c) => c.id !== null && c.is_owner_input && !c.retracted && !c.superseded);
 
 function InputBox({ t, detail, pm, slug, now, onSent }: { t: Ticket; detail: Detail | null; pm: string | null; slug: string; now: string; onSent: () => void }) {
   const pmFirst = firstName(pm) || 'the PM';
@@ -534,18 +555,18 @@ function InputBox({ t, detail, pm, slug, now, onSent }: { t: Ticket; detail: Det
   );
 }
 
-function Thread({ d, project, people, columns, now, seenAt, unread }: {
-  d: Detail; project: BoardProject; people: Person[]; columns: Column[]; now: string; seenAt: string | null; unread: boolean;
+function Thread({ d, project, people, columns, now, seenAt, unread, onChanged }: {
+  d: Detail; project: BoardProject; people: Person[]; columns: Column[]; now: string; seenAt: string | null; unread: boolean; onChanged: () => void;
 }) {
   const pmFirst = firstName(project.pm_name) || 'the PM';
   const me = useMe();
   type Item = { at: number; node: (isNew: boolean) => ReactNode; key: string; agent?: boolean };
   const items = useMemo(() => {
     const out: Item[] = d.comments.map((c) => ({
-      at: Date.parse(c.created_at ?? ''), key: `c${c.id}`, agent: c.author_type === 'agent',
+      at: Date.parse(c.created_at ?? ''), key: c.id === null ? `v${c.voice_id}` : `c${c.id}`, agent: c.author_type === 'agent',
       node: (isNew: boolean) => c.is_public
         ? <PublicCommentItem c={c} now={now} />
-        : <CommentItem c={c} pm={project.pm_agent_id} pmFirst={pmFirst} people={people} now={now} isNew={isNew} />,
+        : <CommentItem c={c} pm={project.pm_agent_id} pmFirst={pmFirst} people={people} now={now} isNew={isNew} voiceBase={`/projects/${project.slug}/tickets/${d.key}/voice`} onChanged={onChanged} />,
     }));
     for (const e of d.events) {
       if (e.type !== 'moved' && e.type !== 'assigned') continue;
@@ -557,7 +578,7 @@ function Thread({ d, project, people, columns, now, seenAt, unread }: {
       out.push({ at: Date.parse(e.created_at ?? ''), key: `e${e.id}`, node: () => <li className="ev"><span className="agentdot" aria-hidden="true" /><span><b>{who}</b> {what}</span><time>{updateTime(e.created_at, now)}</time></li> });
     }
     return out.sort((a, b) => a.at - b.at);
-  }, [d, project.pm_agent_id, pmFirst, people, columns, now, me]);
+  }, [d, project.pm_agent_id, project.slug, pmFirst, people, columns, now, me, onChanged]);
 
   const seen = seenAt ? Date.parse(seenAt) : 0;
   const isNew = (i: Item) => unread && !!i.agent && i.at > seen;
@@ -575,12 +596,15 @@ function Thread({ d, project, people, columns, now, seenAt, unread }: {
   );
 }
 
-function CommentItem({ c, pm, pmFirst, people, now, isNew }: { c: Comment; pm: string | null; pmFirst: string; people: Person[]; now: string; isNew: boolean }) {
+function CommentItem({ c, pm, pmFirst, people, now, isNew, voiceBase, onChanged }: {
+  c: Comment; pm: string | null; pmFirst: string; people: Person[]; now: string; isNew: boolean; voiceBase: string; onChanged: () => void;
+}) {
   const tl = c.is_owner_input;
   const role = tl ? tr('ticket.input.tag') : roleTag(c.author_id, pm, people);
   const choice = c.input_choice && c.input_choice !== 'other' ? c.input_choice : null;
   const rest = choice && c.body === choice ? '' : c.body ?? '';
   const sup = tl && !!c.superseded;
+  const pending = c.id === null;
   return (
     <li className={`cm${tl ? ' tl' : ''}${sup ? ' sup' : ''}${isNew ? ' new' : ''}`}>
       <Avatar id={c.author_id} name={c.author_name} type={c.author_type} lg />
@@ -589,20 +613,51 @@ function CommentItem({ c, pm, pmFirst, people, now, isNew }: { c: Comment; pm: s
           <b>{c.author_name ?? c.author_id}</b>
           {role && <span className="role">{role}</span>}
           {sup && <span className="role suplbl">{tr('ticket.input.superseded')}</span>}
+          {c.is_voice && <span className="role vtag">{c.audio_duration_seconds != null ? tr('ticket.voice.tag', { time: clock(c.audio_duration_seconds) }) : tr('ticket.voice.tagNoTime')}</span>}
           <span className="via">{c.author_type === 'agent' && <span className="agentdot" aria-hidden="true" />}{viaLabel(c.source, c.author_type === 'agent')}</span>
           <time dateTime={c.created_at ?? undefined}>{updateTime(c.created_at, now)}</time>
         </header>
-        {c.retracted ? <p className="hint">{tr('ticket.removed')}</p> : (
+        {c.retracted ? <p className="hint">{tr('ticket.removed')}</p> : pending ? (
+          <VoiceStatus c={c} retryUrl={`${voiceBase}/${c.voice_id}/retry`} onChanged={onChanged} />
+        ) : (
           <>
             {choice && <p className="choice"><b>{choice}.</b></p>}
             {rest && <MarkdownBody content={rest} />}
           </>
         )}
-        {tl && !sup && (c.picked_up_at
+        {c.is_voice && c.voice_id != null && !c.retracted && (
+          <audio className="vplay" controls preload="metadata" src={`${voiceBase}/${c.voice_id}/audio`} aria-label={tr('ticket.voice.player')} />
+        )}
+        {tl && !sup && !pending && (c.picked_up_at
           ? <p className="ack ok"><IcOk />{tr('ticket.input.pickedUp', { name: pmFirst, when: updateTime(c.picked_up_at, now) })}</p>
           : <p className="ack"><IcClock />{tr('ticket.input.pending', { name: pmFirst })}</p>)}
       </div>
     </li>
+  );
+}
+
+/** A voice comment without its transcript yet: a static "Transcribing…", or the failure with Retry transcription. */
+function VoiceStatus({ c, retryUrl, onChanged }: { c: Comment; retryUrl: string; onChanged: () => void }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'err'>('idle');
+  const [err, setErr] = useState('');
+  if (c.transcription_status !== 'failed') return <p className="hint" role="status">{tr('ticket.voice.transcribing')}</p>;
+  const retry = async () => {
+    setState('busy');
+    try {
+      await send('POST', retryUrl);
+      setState('idle');
+      onChanged();
+    } catch (e) {
+      setErr(e instanceof ApiError && e.status !== 0 ? e.message : tr('ticket.composer.err'));
+      setState('err');
+    }
+  };
+  return (
+    <>
+      <p className="err-line" role="alert">{tr('ticket.voice.failed', { error: c.transcription_error ?? '' })}</p>
+      <div><button className="gbtn vretry" type="button" onClick={retry} disabled={state === 'busy'}>{state === 'busy' ? tr('ticket.voice.retrying') : tr('ticket.voice.retry')}</button></div>
+      {state === 'err' && <p className="err-line" role="alert">✕ {err}</p>}
+    </>
   );
 }
 
@@ -614,7 +669,9 @@ function Composer({ t, slug, pmFirst, onSent }: { t: Ticket; slug: string; pmFir
   const [asInput, setAsInput] = useState(COMPOSER_INPUT_DEFAULT);
   const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'err'>('idle');
   const [reset, setReset] = useState(0);
+  const [voiceDirty, setVoiceDirty] = useState(false);
   useDirty('composer', body.trim() !== '');
+  useDirty('voice', voiceDirty);
   useEffect(() => { if (state !== 'ok') return; const id = window.setTimeout(() => setState('idle'), 6000); return () => window.clearTimeout(id); }, [state]);
   const submit = async () => {
     if (!body.trim() || state === 'busy') return;
@@ -639,6 +696,8 @@ function Composer({ t, slug, pmFirst, onSent }: { t: Ticket; slug: string; pmFir
         <label className="chkl"><input type="checkbox" checked={asInput} onChange={(e) => setAsInput(e.target.checked)} />{tr('ticket.composer.markInput')}</label>
         <button className="btn" type="submit" disabled={state === 'busy' || !body.trim()}>{state === 'busy' ? <><span className="spin" />{tr('ticket.composer.sending')}</> : tr('ticket.composer.send')}</button>
       </div>
+      <VoiceRecorder url={`/projects/${slug}/tickets/${t.key}/comments`} asInput={asInput} onDirty={setVoiceDirty}
+        onSent={() => { setAsInput(COMPOSER_INPUT_DEFAULT); onSent(); }} />
       <div className="cstat">
         {state === 'ok' && <p className="ok-line" role="status"><IcOk />{tr('ticket.composer.sent', { name: pmFirst })}</p>}
         {state === 'err' && <p className="err-line" role="alert">{tr('ticket.composer.err')} <button className="lnk" type="button" onClick={submit}>{tr('ticket.composer.retry')}</button></p>}

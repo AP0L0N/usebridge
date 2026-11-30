@@ -65,8 +65,11 @@ export interface Ticket {
   shared?: boolean;
 }
 
+export type TranscriptionStatus = 'pending' | 'processing' | 'done' | 'failed';
+
 export interface Comment {
-  id: number;
+  /** null: a voice comment still being transcribed (or failed); it becomes a real comment once the transcript is done. */
+  id: number | null;
   /** 'public': a visitor on a public share link (author_name = the name they typed); never owner input. */
   author_type: 'agent' | 'human' | 'public';
   is_public?: boolean;
@@ -84,6 +87,12 @@ export interface Comment {
   superseded_at?: string | null;
   superseded_by_comment_id?: number | null;
   created_at: string | null;
+  /** Voice comment: body = the transcript once done; the recording plays from the board route with voice_id. */
+  is_voice?: boolean;
+  voice_id?: number | null;
+  transcription_status?: TranscriptionStatus | null;
+  transcription_error?: string | null;
+  audio_duration_seconds?: number | null;
 }
 
 export interface TicketEvent {
@@ -276,6 +285,24 @@ export async function send<T = unknown>(method: 'POST' | 'PATCH' | 'DELETE', url
   }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(json.message ?? 'Something went wrong.', res.status, json.errors ?? {});
+  return json as T;
+}
+
+/** Multipart POST (file uploads); same JSON answer and errors as send(). */
+export async function sendForm<T = unknown>(url: string, form: FormData): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...csrfHeaders() },
+      body: form,
+    });
+  } catch {
+    throw new ApiError('Network error', 0);
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(json.message ?? (res.status === 413 ? 'The file is too large.' : 'Something went wrong.'), res.status, json.errors ?? {});
   return json as T;
 }
 
