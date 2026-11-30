@@ -9,6 +9,7 @@ return [
         'privacy' => 'Privacy',
         'source' => 'Source code (AGPL-3.0-or-later)',
         'copyright' => '© :entity · Bridge is free software under AGPL-3.0-or-later. :link.',
+        'credit' => 'Website by :maker',
         'get_source' => 'Get the source code',
         'switch_label' => 'Language',
     ],

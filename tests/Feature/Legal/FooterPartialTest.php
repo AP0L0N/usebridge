@@ -34,12 +34,13 @@ class FooterPartialTest extends TestCase
 
         $this->assertSame(
             'Imprint · Terms · Privacy · Source code (AGPL-3.0-or-later) '
-            .'© Example Operator d.o.o. · Bridge is free software under AGPL-3.0-or-later. Get the source code.',
+            .'© Example Operator d.o.o. · Website by Merkwell · Bridge is free software under AGPL-3.0-or-later. Get the source code.',
             self::text($html),
         );
         $this->assertStringContainsString('<a href="/imprint">Imprint</a>', $html);
         $this->assertStringContainsString('<a href="/terms">Terms</a>', $html);
         $this->assertStringContainsString('<a href="/privacy">Privacy</a>', $html);
+        $this->assertStringContainsString('<a href="https://merkwell.com">Merkwell</a>', $html);
         $this->assertStringContainsString('<a href="'.self::SOURCE.'" rel="noopener">Source code (AGPL-3.0-or-later)</a>', $html);
         $this->assertStringContainsString('<a href="'.self::SOURCE.'" rel="noopener">Get the source code</a>.', $html);
         // EN | SL only on the legal pages.
@@ -59,16 +60,18 @@ class FooterPartialTest extends TestCase
     public function legal_pages_get_the_language_switch_and_their_language(): void
     {
         $en = $this->render(['legalPage' => 'terms']);
-        $this->assertStringEndsWith('Source code (AGPL-3.0-or-later) · EN | SL © Example Operator d.o.o. · Bridge is free software under AGPL-3.0-or-later. Get the source code.', self::text($en));
+        $this->assertStringEndsWith('Source code (AGPL-3.0-or-later) · EN | SL © Example Operator d.o.o. · Website by Merkwell · Bridge is free software under AGPL-3.0-or-later. Get the source code.', self::text($en));
         $this->assertStringContainsString('<a href="/terms" hreflang="en" lang="en" aria-current="page">EN</a>', $en);
         $this->assertStringContainsString('<a href="/sl/pogoji" hreflang="sl" lang="sl">SL</a>', $en);
+        $this->assertStringContainsString('<a href="https://merkwell.com">Merkwell</a>', $en);
 
         $sl = $this->render(['legalPage' => 'pogoji']);
         $this->assertSame(
             'Impresum · Pogoji · Zasebnost · Izvorna koda (AGPL-3.0-or-later) · EN | SL '
-            .'© Example Operator d.o.o. · Bridge je prosto programje pod licenco AGPL-3.0-or-later. Prenesite izvorno kodo.',
+            .'© Example Operator d.o.o. · Izdelava spletne strani: Merkwell · Bridge je prosto programje pod licenco AGPL-3.0-or-later. Prenesite izvorno kodo.',
             self::text($sl),
         );
+        $this->assertStringContainsString('<a href="https://merkwell.com">Merkwell</a>', $sl);
         $this->assertStringContainsString('lang="sl"', $sl);
     }
 

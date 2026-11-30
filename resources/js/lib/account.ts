@@ -16,6 +16,7 @@ export type Footer = {
   links: { label: string; href: string }[];
   source: { label: string; href: string };
   copyright: string;
+  credit: string;
   getSource: string;
   switch: { label: string; en: string; sl: string } | null;
 };

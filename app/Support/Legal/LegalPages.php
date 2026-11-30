@@ -90,6 +90,7 @@ final class LegalPages
             'links' => $links,
             'source' => ['label' => $t('source'), 'href' => self::sourceUrl()],
             'copyright' => $t('copyright', ['entity' => (string) config('bridge.legal_entity')]),
+            'credit' => $t('credit'),
             'getSource' => $t('get_source'),
             'switch' => $id === null ? null : [
                 'label' => $t('switch_label'),

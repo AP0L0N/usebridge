@@ -7,6 +7,12 @@
 @php
     $footer = \App\Support\Legal\LegalPages::footer($legalPage ?? null);
     $source = '<a href="'.e($footer['source']['href']).'" rel="noopener">'.e($footer['getSource']).'</a>';
+    $credit = str_replace(':maker', '<a href="https://merkwell.com">Merkwell</a>', e($footer['credit']));
+    $escapedCopyright = e($footer['copyright']);
+    $splitAt = strpos($escapedCopyright, ' · ');
+    $copyHtml = $splitAt === false
+        ? str_replace(':link', $source, $escapedCopyright).' · '.$credit
+        : substr($escapedCopyright, 0, $splitAt).' · '.$credit.str_replace(':link', $source, substr($escapedCopyright, $splitAt));
 @endphp
 <footer class="sfoot site-footer-legal" lang="{{ $footer['locale'] }}">
     <div class="sfoot-in">
@@ -21,6 +27,6 @@
                 @endif
             </ul>
         </nav>
-        <p class="sfoot-copy copy">{!! str_replace(':link', $source, e($footer['copyright'])) !!}</p>
+        <p class="sfoot-copy copy">{!! $copyHtml !!}</p>
     </div>
 </footer>

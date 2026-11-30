@@ -9,6 +9,7 @@ return [
         'privacy' => 'Zasebnost',
         'source' => 'Izvorna koda (AGPL-3.0-or-later)',
         'copyright' => '© :entity · Bridge je prosto programje pod licenco AGPL-3.0-or-later. :link.',
+        'credit' => 'Izdelava spletne strani: :maker',
         'get_source' => 'Prenesite izvorno kodo',
         'switch_label' => 'Jezik',
     ],

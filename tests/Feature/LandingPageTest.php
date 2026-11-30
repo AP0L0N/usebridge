@@ -427,7 +427,7 @@ class LandingPageTest extends TestCase
             $this->assertStringContainsString('<a href="'.$link['href'].'">'.$link['label'].'</a>', $html);
         }
         $this->assertSame(['/imprint', '/terms', '/privacy'], array_column($footer['links'], 'href'));
-        $this->assertStringContainsString('© Example Studio · Bridge is free software under AGPL-3.0-or-later. <a href="https://github.com/AP0L0N/usebridge" rel="noopener">Get the source code</a>.', $html);
+        $this->assertStringContainsString('© Example Studio · Website by <a href="https://merkwell.com">Merkwell</a> · Bridge is free software under AGPL-3.0-or-later. <a href="https://github.com/AP0L0N/usebridge" rel="noopener">Get the source code</a>.', $html);
         $this->assertStringNotContainsString('EN | SL', $html);
         $this->assertStringNotContainsString('Buy me a coffee', $html);
 

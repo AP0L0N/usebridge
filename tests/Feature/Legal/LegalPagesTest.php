@@ -83,6 +83,7 @@ class LegalPagesTest extends TestCase
             'links' => self::EN_LINKS,
             'source' => ['label' => 'Source code (AGPL-3.0-or-later)', 'href' => 'https://github.com/AP0L0N/usebridge'],
             'copyright' => '© Example Studio · Bridge is free software under AGPL-3.0-or-later. :link.',
+            'credit' => 'Website by :maker',
             'getSource' => 'Get the source code',
             'switch' => ['label' => 'Language', 'en' => '/terms', 'sl' => '/sl/pogoji'],
         ], $en);
@@ -92,6 +93,7 @@ class LegalPagesTest extends TestCase
         $sl = $this->get('/sl/pogoji')->inertiaProps('footer');
         $this->assertSame('Izvorna koda (AGPL-3.0-or-later)', $sl['source']['label']);
         $this->assertSame('© Example Studio · Bridge je prosto programje pod licenco AGPL-3.0-or-later. :link.', $sl['copyright']);
+        $this->assertSame('Izdelava spletne strani: :maker', $sl['credit']);
         $this->assertSame('Prenesite izvorno kodo', $sl['getSource']);
         $this->assertSame(__('legal.footer.copyright', ['entity' => 'Example Studio'], 'sl'), $sl['copyright']);
 
@@ -160,12 +162,16 @@ class LegalPagesTest extends TestCase
         $this->assertStringContainsString('Placeholder — the final text is being prepared.', $this->get('/privacy')->inertiaProps('html'));
     }
 
-    /** The footer as SiteFooter.tsx renders it: links joined by " · ", then " · EN | SL" on legal pages; the © line with the link text. */
+    /** The footer as SiteFooter.tsx renders it: links joined by " · ", then " · EN | SL" on legal pages; the © line with the credit and link text. */
     private function renderedFooter(array $f): array
     {
         $line = implode(' · ', [...array_column($f['links'], 'label'), $f['source']['label']]).($f['switch'] ? ' · EN | SL' : '');
+        $credit = str_replace(':maker', 'Merkwell', $f['credit']);
+        $copy = str_replace(':link', $f['getSource'], $f['copyright']);
+        $splitAt = strpos($copy, ' · ');
+        $copy = $splitAt === false ? $copy.' · '.$credit : substr($copy, 0, $splitAt).' · '.$credit.substr($copy, $splitAt);
 
-        return [$line, str_replace(':link', $f['getSource'], $f['copyright'])];
+        return [$line, $copy];
     }
 
     #[Test]
@@ -175,11 +181,11 @@ class LegalPagesTest extends TestCase
         // UI-COPY.md (v3), with the operator name replaced by :entity and the source URL left to the href.
         $this->assertSame([
             'Imprint · Terms · Privacy · Source code (AGPL-3.0-or-later) · EN | SL',
-            '© :entity · Bridge is free software under AGPL-3.0-or-later. Get the source code.',
+            '© :entity · Website by Merkwell · Bridge is free software under AGPL-3.0-or-later. Get the source code.',
         ], $this->renderedFooter($this->get('/terms')->inertiaProps('footer')));
         $this->assertSame([
             'Impresum · Pogoji · Zasebnost · Izvorna koda (AGPL-3.0-or-later) · EN | SL',
-            '© :entity · Bridge je prosto programje pod licenco AGPL-3.0-or-later. Prenesite izvorno kodo.',
+            '© :entity · Izdelava spletne strani: Merkwell · Bridge je prosto programje pod licenco AGPL-3.0-or-later. Prenesite izvorno kodo.',
         ], $this->renderedFooter($this->get('/sl/pogoji')->inertiaProps('footer')));
         // Other pages: same line without the switch.
         $this->assertSame('Imprint · Terms · Privacy · Source code (AGPL-3.0-or-later)', $this->renderedFooter($this->get('/signup')->inertiaProps('footer'))[0]);

@@ -34,6 +34,9 @@ export function SiteFooter() {
   const { footer } = usePage<Shared>().props;
   if (!footer) return null;
   const sep = <span className="sfoot-sep" aria-hidden="true"> · </span>;
+  const source = <a href={footer.source.href} rel="noopener">{footer.getSource}</a>;
+  const credit = fillPlaceholders(footer.credit, { maker: <a href="https://merkwell.com">Merkwell</a> });
+  const splitAt = footer.copyright.indexOf(' · ');
   return (
     <footer className="sfoot" lang={footer.locale}>
       <div className="sfoot-in">
@@ -47,7 +50,20 @@ export function SiteFooter() {
           </ul>
         </nav>
         <p className="sfoot-copy">
-          {fillPlaceholders(footer.copyright, { link: <a href={footer.source.href} rel="noopener">{footer.getSource}</a> })}
+          {splitAt === -1 ? (
+            <>
+              {fillPlaceholders(footer.copyright, { link: source })}
+              {' · '}
+              {credit}
+            </>
+          ) : (
+            <>
+              {footer.copyright.slice(0, splitAt)}
+              {' · '}
+              {credit}
+              {fillPlaceholders(footer.copyright.slice(splitAt), { link: source })}
+            </>
+          )}
         </p>
       </div>
     </footer>
