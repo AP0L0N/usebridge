@@ -302,6 +302,13 @@ Artisan::command('bridge:accounts-purge {--dry-run : Show what would be purged, 
 Schedule::command('bridge:accounts-delete-expired')->daily()->when(fn () => AccountPurge::enabled());
 Schedule::command('bridge:accounts-purge')->daily()->when(fn () => AccountPurge::enabled());
 
+// The queue without a worker (production has only the `schedule:run` cron): every minute, work the database queue until
+// it is empty (voice comment transcriptions, TranscribeVoiceComment), then stop. One worker at a time: the lock outlives
+// the longest job (15 min timeout) and expires after 20 minutes should a run die. BRIDGE_QUEUE_VIA_SCHEDULER=false where
+// a real queue worker runs.
+Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=1')->everyMinute()
+    ->withoutOverlapping(20)->runInBackground()->when(fn () => (bool) config('bridge.queue_via_scheduler'));
+
 // Ops (docs/MULTI-USER-PLAN.md §11): make a user the owner of a workspace, e.g. Tilen on a copy migrated before
 // BRIDGE_OWNER_EMAIL was required. Idempotent, transactional, nothing deleted; prints ids only, never a password or link.
 Artisan::command('bridge:set-owner {--email= : The new owner\'s login email} {--name= : Name when the user is created (default: the email\'s local part)} {--workspace= : Workspace slug (default: bridge.default_workspace)} {--dry-run : Show the plan, change nothing}', function (WorkspaceOwnerTransfer $transfer) {

@@ -109,4 +109,28 @@ return [
         'polymarket' => filter_var(env('BRIDGE_FEATURE_POLYMARKET', false), FILTER_VALIDATE_BOOL),
         'power_saver' => filter_var(env('BRIDGE_FEATURE_POWER_SAVER', false), FILTER_VALIDATE_BOOL),
     ],
+
+    /*
+    | Voice comments (App\Services\Tickets\VoiceComments): recordings are transcribed through OpenRouter's speech-to-text
+    | (services.openrouter.key). language null = auto-detect. ffmpeg normalizes every recording to mono 16 kHz mp3 in
+    | chunk_seconds segments; max_seconds is the recording cap (+ a few seconds of grace), max_upload_kb the file cap.
+    | keyterms: extra words for the vocabulary prompt, comma-separated (agent and member names are added on their own).
+    */
+    'voice' => [
+        'stt_model' => (string) (env('BRIDGE_STT_MODEL') ?: 'openai/whisper-1'),
+        'stt_language' => env('BRIDGE_STT_LANGUAGE') ?: null,
+        'chunk_seconds' => (int) env('BRIDGE_STT_CHUNK_SECONDS', 45),
+        'max_seconds' => (int) env('BRIDGE_STT_MAX_SECONDS', 300),
+        'max_upload_kb' => (int) env('BRIDGE_STT_MAX_UPLOAD_KB', 25600),
+        'keyterms' => (string) env('BRIDGE_STT_KEYTERMS', ''),
+        'ffmpeg_path' => (string) (env('BRIDGE_FFMPEG_PATH') ?: 'ffmpeg'),
+        'ffprobe_path' => (string) (env('BRIDGE_FFPROBE_PATH') ?: 'ffprobe'),
+    ],
+
+    /*
+    | Production has no queue worker, only the `schedule:run` cron: when true the scheduler starts
+    | `queue:work --stop-when-empty` every minute (routes/console.php), which runs the voice comment transcriptions.
+    | Set false where a real queue worker (or QUEUE_CONNECTION=sync) already runs the jobs.
+    */
+    'queue_via_scheduler' => filter_var(env('BRIDGE_QUEUE_VIA_SCHEDULER', true), FILTER_VALIDATE_BOOL),
 ];

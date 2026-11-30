@@ -29,6 +29,7 @@ use App\Http\Controllers\TicketController;
 use App\Http\Controllers\TicketRefController;
 use App\Http\Controllers\TicketShareLinkController;
 use App\Http\Controllers\UsageController;
+use App\Http\Controllers\VoiceCommentController;
 use App\Http\Controllers\WorkstreamController;
 use App\Http\Middleware\EnsureUserWorkspace;
 use App\Http\Middleware\LegacyReadOnly;
@@ -149,6 +150,9 @@ Route::middleware(EnsureUserWorkspace::class)->group(function () {
     Route::patch('/projects/{slug}/tickets/{key}', [TicketController::class, 'update'])->name('projects.tickets.update');
     Route::post('/projects/{slug}/tickets/{key}/move', [TicketController::class, 'move'])->name('projects.tickets.move');
     Route::post('/projects/{slug}/tickets/{key}/comments', [TicketController::class, 'comment'])->name('projects.tickets.comments.store');
+    // Voice comments (VoiceComments): the recording for the thread's player (byte ranges) and "Retry transcription".
+    Route::get('/projects/{slug}/tickets/{key}/voice/{id}/audio', [VoiceCommentController::class, 'audio'])->whereNumber('id')->name('projects.tickets.voice.audio');
+    Route::post('/projects/{slug}/tickets/{key}/voice/{id}/retry', [VoiceCommentController::class, 'retry'])->whereNumber('id')->middleware('throttle:30,1')->name('projects.tickets.voice.retry');
     Route::post('/projects/{slug}/tickets/{key}/archive', [TicketController::class, 'archive'])->name('projects.tickets.archive');
     Route::post('/projects/{slug}/tickets/{key}/unarchive', [TicketController::class, 'unarchive'])->name('projects.tickets.unarchive');
     Route::post('/projects/{slug}/tickets/{key}/seen', [TicketController::class, 'seen'])->name('projects.tickets.seen');

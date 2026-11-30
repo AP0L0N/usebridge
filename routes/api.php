@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\StatusUpdateController;
 use App\Http\Controllers\Api\TicketCommentController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\UsageDayController;
+use App\Http\Controllers\Api\VoiceCommentController;
 use App\Http\Middleware\EnsureTokenAbility;
 use App\Http\Middleware\ExpandTicketRefs;
 use App\Http\Middleware\GuardPolymarketUpload;
@@ -77,6 +78,8 @@ Route::middleware(['auth:sanctum', ResolveTokenWorkspace::class, ExpandTicketRef
     Route::get('tickets/{ticket}/comments', [TicketCommentController::class, 'index'])->name('api.tickets.comments.index');
     Route::post('tickets/{ticket}/comments', [TicketCommentController::class, 'store'])->name('api.tickets.comments.store');
     Route::post('comments/{id}/retract', [TicketCommentController::class, 'retract'])->name('api.comments.retract');
+    Route::get('voice-comments/{id}/audio', [VoiceCommentController::class, 'audio'])->name('api.voice-comments.audio');
+    Route::post('voice-comments/{id}/retry', [VoiceCommentController::class, 'retry'])->name('api.voice-comments.retry');
     Route::get('ticket-comments/feed', [TicketCommentController::class, 'feed'])->name('api.ticket-comments.feed');
     Route::get('labels', [LabelController::class, 'index'])->name('api.labels.index');
     Route::post('labels', [LabelController::class, 'store'])->name('api.labels.store');

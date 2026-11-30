@@ -12,6 +12,7 @@ use App\Services\Tickets\BoardView;
 use App\Services\Tickets\ProjectStatusService;
 use App\Services\Tickets\TicketService;
 use App\Services\Tickets\TicketView;
+use App\Services\Tickets\VoiceComments;
 use App\Support\BoardColumns;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -100,10 +101,27 @@ class TicketController extends Controller
     /**
      * {body (required unless input_choice is one of the ask options), is_owner_input (alias is_tilen_input), input_choice}.
      * An input comment sets tilen_input_at (PM pickup); "Change answer" is simply another input comment.
+     * A voice comment: multipart `audio` (no body) + the same is_owner_input flag; 202 with the stand-in while it is
+     * transcribed (VoiceComments), 201 with the comment when the queue already ran it.
      */
-    public function comment(Request $request, string $slug, string $key): JsonResponse|RedirectResponse
+    public function comment(Request $request, VoiceComments $voice, string $slug, string $key): JsonResponse|RedirectResponse
     {
         $ticket = $this->ticket($key, $this->projectBySlug($slug));
+        if ($request->has('audio') || $request->hasFile('audio')) {
+            $data = $request->validate([
+                'audio' => ['required', 'prohibits:body,input_choice', ...VoiceComments::rules()['audio']],
+                'is_owner_input' => ['sometimes', 'boolean'],
+                'is_tilen_input' => ['sometimes', 'boolean'],
+            ]);
+            $isInput = (bool) ($data['is_owner_input'] ?? false) || (bool) ($data['is_tilen_input'] ?? false);
+            $audio = $voice->store($ticket, $this->actor($request), $request->file('audio'), $isInput);
+            if (! $request->expectsJson()) {
+                return back(303);
+            }
+            $view = (new TicketView)->voiceComment($audio, $ticket->fresh());
+
+            return response()->json(['data' => $view], $view['id'] === null ? 202 : 201);
+        }
         $data = $request->validate([
             'body' => ['nullable', 'string', 'max:10000'],
             'is_owner_input' => ['sometimes', 'boolean'],

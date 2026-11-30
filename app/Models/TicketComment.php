@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Concerns\StoresTicketRefs;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** Ticket comment. The auto-increment id is the answers-relay feed cursor. Soft retract only (retracted_at).
  * superseded_at / superseded_by_comment_id: an owner input replaced by a newer one before the PM picked it up. */
@@ -52,5 +53,11 @@ class TicketComment extends Model
     public function ticket(): BelongsTo
     {
         return $this->belongsTo(Ticket::class);
+    }
+
+    /** The recording of a voice comment (its body is the transcript); null for a typed comment. */
+    public function audio(): HasOne
+    {
+        return $this->hasOne(TicketCommentAudio::class, 'ticket_comment_id');
     }
 }

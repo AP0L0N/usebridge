@@ -5,6 +5,7 @@ namespace App\Services\Tickets;
 use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketComment;
+use App\Models\TicketCommentAudio;
 use App\Models\TicketEvent;
 use App\Models\Workstream;
 use App\Services\ProjectStatus;
@@ -162,14 +163,28 @@ final class TicketView
     /** Ticket detail: ticket + comments (oldest first; retracted as {retracted:true, body:null}) + newest 50 events. */
     public function detail(Ticket $t): array
     {
-        $comments = TicketComment::query()->where('ticket_id', $t->id)->orderBy('id')->get();
         $events = TicketEvent::query()->where('ticket_id', $t->id)->orderByDesc('id')->limit(50)->get();
 
         return [
             ...$this->ticket($t),
             'created_source' => $this->createdSource($t),
-            'comments' => $comments->map(fn ($c) => $this->comment($c, $t))->all(),
+            'comments' => $this->comments($t),
             'events' => $events->map(fn ($e) => $this->event($e))->all(),
+        ];
+    }
+
+    /**
+     * A ticket's comments, oldest first, then its voice comments still being transcribed or failed (pendingVoice: they
+     * become real comments, with a new id, once the transcript is done).
+     */
+    public function comments(Ticket $t): array
+    {
+        $comments = TicketComment::query()->where('ticket_id', $t->id)->with('audio')->orderBy('id')->get();
+        $voice = TicketCommentAudio::query()->where('ticket_id', $t->id)->whereNull('ticket_comment_id')->orderBy('id')->get();
+
+        return [
+            ...$comments->map(fn ($c) => $this->comment($c, $t))->all(),
+            ...$voice->map(fn ($a) => $this->pendingVoice($a))->all(),
         ];
     }
 
@@ -204,7 +219,79 @@ final class TicketView
             'superseded_by_comment_id' => $c->superseded_by_comment_id,
             'edited_at' => $c->edited_at?->toIso8601String(),
             'created_at' => $c->created_at?->toIso8601String(),
+            ...$this->voice($c->audio, $retracted ? null : $c->body, $retracted),
         ];
+    }
+
+    /**
+     * A voice comment whose transcript isn't done (pending|processing|failed), in the comment shape: id null, voice_id =
+     * the recording, body null. The comment it turns into is posted when the transcript is done.
+     */
+    public function pendingVoice(TicketCommentAudio $a): array
+    {
+        $author = $a->author_type === 'agent' ? 'agent' : 'human';
+
+        return [
+            'id' => null,
+            'cursor' => null,
+            'ticket_id' => $a->ticket_id,
+            'author_type' => $author,
+            'author_id' => $a->author_id,
+            'author_name' => $this->name($a->author_id),
+            'is_public' => false,
+            'source' => $a->author_source,
+            'body' => null,
+            'retracted' => false,
+            'retracted_at' => null,
+            'is_tilen_input' => $a->is_input,
+            'is_owner_input' => $a->is_input,
+            'input_choice' => null,
+            'picked_up_at' => null,
+            'superseded' => false,
+            'superseded_at' => null,
+            'superseded_by_comment_id' => null,
+            'edited_at' => null,
+            'created_at' => $a->created_at?->toIso8601String(),
+            ...$this->voice($a, null),
+        ];
+    }
+
+    /**
+     * Voice fields of a comment: is_voice, transcript (the body once done), transcription_status / _error, the audio
+     * (voice_id, audio_url = the API route; the web player uses the board route with voice_id) and its length.
+     *
+     * @return array{is_voice: bool, voice_id: ?int, transcript: ?string, transcription_status: ?string, transcription_error: ?string, audio_url: ?string, audio_duration_seconds: ?int}
+     */
+    private function voice(?TicketCommentAudio $a, ?string $transcript, bool $retracted = false): array
+    {
+        if ($a === null) {
+            return ['is_voice' => false, 'voice_id' => null, 'transcript' => null, 'transcription_status' => null, 'transcription_error' => null, 'audio_url' => null, 'audio_duration_seconds' => null];
+        }
+
+        return [
+            'is_voice' => true,
+            'voice_id' => $retracted ? null : $a->id,
+            'transcript' => $a->transcription_status === TicketCommentAudio::DONE ? $transcript : null,
+            'transcription_status' => $a->transcription_status,
+            'transcription_error' => $a->transcription_error,
+            'audio_url' => $retracted ? null : self::audioUrl($a),
+            'audio_duration_seconds' => $a->duration_seconds === null ? null : (int) round($a->duration_seconds),
+        ];
+    }
+
+    /** A recording as just posted or retried: its comment once the transcript is done, else the stand-in (pendingVoice). */
+    public function voiceComment(TicketCommentAudio $a, ?Ticket $ticket = null): array
+    {
+        $a->refresh();
+        $comment = $a->ticket_comment_id === null ? null : TicketComment::query()->with('audio')->find($a->ticket_comment_id);
+
+        return $comment ? $this->comment($comment, $ticket ?? $a->ticket) : $this->pendingVoice($a);
+    }
+
+    /** Absolute URL of a recording over the API (token auth): GET /api/voice-comments/{id}/audio. */
+    public static function audioUrl(TicketCommentAudio $a): string
+    {
+        return rtrim((string) config('bridge.public_url'), '/').'/api/voice-comments/'.$a->id.'/audio';
     }
 
     /** The author's label; a public share link visitor's is the name they typed. */

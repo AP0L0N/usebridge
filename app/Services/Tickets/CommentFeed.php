@@ -28,7 +28,7 @@ final class CommentFeed
         $limit = (int) ($f['limit'] ?? self::DEFAULT_LIMIT);
         // Never a public share link visitor's comment: the relay brings people's answers to the PM, and visitors are not input.
         $q = TicketComment::query()->whereNull('retracted_at')->whereNull('superseded_at')
-            ->where('author_type', '!=', TicketComment::PUBLIC_AUTHOR)->with('ticket.project')->orderBy('id');
+            ->where('author_type', '!=', TicketComment::PUBLIC_AUTHOR)->with(['ticket.project', 'audio'])->orderBy('id');
 
         if (isset($f['after']) && $f['after'] !== null) {
             $q->where('id', '>', (int) $f['after']);
@@ -73,6 +73,9 @@ final class CommentFeed
             'id' => $c->id,
             'cursor' => (string) $c->id,
             'body' => $c->body,
+            // A voice comment: body = its transcript; audio_url = the recording over the API.
+            'is_voice' => $c->audio !== null,
+            'audio_url' => $c->audio ? TicketView::audioUrl($c->audio) : null,
             'is_tilen_input' => $c->is_tilen_input,
             'is_owner_input' => $c->is_tilen_input,
             'input_choice' => $c->input_choice,

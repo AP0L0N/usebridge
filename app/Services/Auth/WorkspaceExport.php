@@ -13,6 +13,7 @@ use App\Models\RequiredInput;
 use App\Models\StatusUpdate;
 use App\Models\Ticket;
 use App\Models\TicketComment;
+use App\Models\TicketCommentAudio;
 use App\Models\TicketEvent;
 use App\Models\UsageDay;
 use App\Services\Tickets\Actor;
@@ -34,6 +35,8 @@ final class WorkspaceExport
         'labels' => Label::class,
         'tickets' => Ticket::class,
         'ticket_comments' => TicketComment::class,
+        // Voice comment metadata (the recordings themselves stay on the private disk).
+        'ticket_comment_audio' => TicketCommentAudio::class,
         'ticket_events' => TicketEvent::class,
         'status_updates' => StatusUpdate::class,
         'project_status_events' => ProjectStatusEvent::class,
