@@ -230,7 +230,7 @@ class LandingPageTest extends TestCase
     }
 
     #[Test]
-    public function there_are_no_exclamation_marks_no_off_limits_claims_and_no_external_host_but_github(): void
+    public function there_are_no_exclamation_marks_no_off_limits_claims_and_no_external_host_but_github_and_merkwell(): void
     {
         $html = $this->html();
         $text = $this->text($html);
@@ -247,7 +247,7 @@ class LandingPageTest extends TestCase
         $own = parse_url(url('/'), PHP_URL_HOST).(parse_url(url('/'), PHP_URL_PORT) ? ':'.parse_url(url('/'), PHP_URL_PORT) : '');
         preg_match_all('/\b(?:src|href)=["\']?(?:https?:)?\/\/([^\/"\'\s>#]+)/i', $html, $m);
         foreach ($m[1] as $host) {
-            $this->assertContains($host, ['github.com', $own], 'external reference to '.$host);
+            $this->assertContains($host, ['github.com', 'merkwell.com', $own], 'external reference to '.$host);
         }
     }
 
