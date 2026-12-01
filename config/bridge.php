@@ -133,4 +133,21 @@ return [
     | Set false where a real queue worker (or QUEUE_CONNECTION=sync) already runs the jobs.
     */
     'queue_via_scheduler' => filter_var(env('BRIDGE_QUEUE_VIA_SCHEDULER', true), FILTER_VALIDATE_BOOL),
+
+    /*
+    | Outgoing agent webhooks (App\Services\Webhooks, docs/API-WEBHOOKS.md): signed POSTs to an agent's own URL when
+    | something it cares about changes. enabled: master switch (false = no deliveries are created). connect_timeout /
+    | timeout: seconds per attempt. backoff: seconds before attempt 2, 3, … (attempts = count + 1). retention_days: the
+    | delivery log is pruned daily (bridge:webhooks-prune). first_attempt: 'queue' (default; the scheduler-driven worker
+    | sends it within a minute) or 'after_response' (the web request sends the first attempt right after its response;
+    | retries always go through the queue).
+    */
+    'webhooks' => [
+        'enabled' => filter_var(env('BRIDGE_WEBHOOKS_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'connect_timeout' => (int) env('BRIDGE_WEBHOOKS_CONNECT_TIMEOUT', 5),
+        'timeout' => (int) env('BRIDGE_WEBHOOKS_TIMEOUT', 10),
+        'backoff' => [60, 300, 900, 3600, 21600],
+        'retention_days' => (int) env('BRIDGE_WEBHOOKS_RETENTION_DAYS', 30),
+        'first_attempt' => env('BRIDGE_WEBHOOKS_FIRST_ATTEMPT') === 'after_response' ? 'after_response' : 'queue',
+    ],
 ];
