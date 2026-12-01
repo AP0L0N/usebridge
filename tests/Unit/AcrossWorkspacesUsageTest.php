@@ -50,7 +50,9 @@ class AcrossWorkspacesUsageTest extends TestCase
             'app/Services/Tickets/Workstreams.php' => 1,       // a ticket row's project by id (Ticket::creating, console writes)
             'app/Services/Usage/CliUsageImporter.php' => 3,    // markers/rows/upsert, each filtered by the explicit current workspace_id
             'app/Services/Usage/CursorCsvImporter.php' => 2,   // edge-day marker + stored calls, filtered by the same explicit workspace_id
+            'app/Services/Webhooks/WebhookSender.php' => 1,    // the queued delivery by id (the worker has no workspace); the attempt then acts in its workspace
             'app/Support/TicketRefs.php' => 1,                 // ticket keys mentioned in a saved row, filtered by that row's explicit workspace_id
+            'routes/console.php' => 1,                         // bridge:webhooks-prune: old delivery log rows of every workspace (console only, deletes)
         ], $this->uses('/acrossWorkspaces\s*\(/'));
     }
 

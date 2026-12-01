@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AgentWebhookDelivery;
 use App\Models\McpOAuthClient;
 use App\Models\Project;
 use App\Models\User;
@@ -303,11 +304,30 @@ Schedule::command('bridge:accounts-delete-expired')->daily()->when(fn () => Acco
 Schedule::command('bridge:accounts-purge')->daily()->when(fn () => AccountPurge::enabled());
 
 // The queue without a worker (production has only the `schedule:run` cron): every minute, work the database queue until
-// it is empty (voice comment transcriptions, TranscribeVoiceComment), then stop. One worker at a time: the lock outlives
+// it is empty (voice comment transcriptions, TranscribeVoiceComment; webhook deliveries, SendWebhookDelivery, whose
+// retries are delayed jobs that a later run picks up once due), then stop. One worker at a time: the lock outlives
 // the longest job (15 min timeout) and expires after 20 minutes should a run die. BRIDGE_QUEUE_VIA_SCHEDULER=false where
 // a real queue worker runs.
 Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=1')->everyMinute()
     ->withoutOverlapping(20)->runInBackground()->when(fn () => (bool) config('bridge.queue_via_scheduler'));
+
+// Agent webhooks (docs/API-WEBHOOKS.md): the delivery log keeps bridge.webhooks.retention_days (30) days. Delivered and
+// failed rows older than that are deleted, every workspace; a still pending (retrying) row is kept. Daily.
+Artisan::command('bridge:webhooks-prune {--dry-run : Count what would be deleted, delete nothing}', function () {
+    $days = max(1, (int) config('bridge.webhooks.retention_days'));
+    $old = AgentWebhookDelivery::acrossWorkspaces()->where('created_at', '<', now()->subDays($days))
+        ->where('status', '!=', AgentWebhookDelivery::PENDING);
+    if ($this->option('dry-run')) {
+        $this->info('Dry run: would delete '.$old->count()." webhook deliveries older than $days days.");
+
+        return 0;
+    }
+    $this->info('Deleted '.$old->delete()." webhook deliveries older than $days days.");
+
+    return 0;
+})->purpose('Delete webhook delivery log rows older than BRIDGE_WEBHOOKS_RETENTION_DAYS (default 30)');
+
+Schedule::command('bridge:webhooks-prune')->daily();
 
 // Ops (docs/MULTI-USER-PLAN.md §11): make a user the owner of a workspace, e.g. Tilen on a copy migrated before
 // BRIDGE_OWNER_EMAIL was required. Idempotent, transactional, nothing deleted; prints ids only, never a password or link.
