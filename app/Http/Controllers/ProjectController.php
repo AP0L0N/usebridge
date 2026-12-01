@@ -22,6 +22,7 @@ use App\Services\Tickets\ProjectStatusService;
 use App\Services\Tickets\Questions;
 use App\Services\Tickets\TicketView;
 use App\Services\Tickets\Workstreams;
+use App\Services\Webhooks\WebhookDispatcher;
 use App\Support\BoardColumns;
 use App\Support\TicketRefs;
 use Illuminate\Http\JsonResponse;
@@ -251,13 +252,14 @@ class ProjectController extends Controller
         return back(303);
     }
 
-    /** r4 web-session answer (CSRF-protected web route); same rules as the API PATCH. */
+    /** r4 web-session answer (CSRF-protected web route); same rules as the API PATCH. Webhook: question.answered. */
     public function answerQuestion(Request $request, string $slug, string $id): RedirectResponse
     {
         $data = $request->validate(QuestionAnswer::rules());
         $project = Project::query()->where('slug', $slug)->firstOrFail();
         $question = Question::query()->where('project_id', $project->id)->where('state', '!=', 'closed')->findOrFail($id);
         QuestionAnswer::answer($question, $data['answer_choice'] ?? null, $data['answer_text'] ?? null)->save();
+        app(WebhookDispatcher::class)->questionAnswered($question, Actor::forUser($request->user()));
 
         return back(303);
     }

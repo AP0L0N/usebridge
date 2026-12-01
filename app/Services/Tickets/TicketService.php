@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\TicketEvent;
 use App\Models\TicketShareLink;
+use App\Services\Webhooks\WebhookDispatcher;
 use App\Support\BoardColumns;
 use App\Support\CommentMarkdown;
 use App\Support\TicketPrefix;
@@ -30,6 +31,7 @@ use Illuminate\Validation\ValidationException;
  *   not acknowledge owner input (needs_pm_pickup is separate: ackInput).
  * - done_at is set on entering done and cleared on leaving. Positions are dense (0..n-1) per column.
  * - every change appends ticket_events and bumps projects.last_activity_at. No hard deletes.
+ * - every ticket_events row also goes to WebhookDispatcher (agent webhooks, sent after the transaction commits).
  */
 final class TicketService
 {
@@ -737,6 +739,7 @@ final class TicketService
         ]);
         $e->timestamps = false;
         $e->save();
+        app(WebhookDispatcher::class)->ticketEvent($e);
 
         return $e;
     }

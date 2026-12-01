@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\Question;
 use App\Services\QuestionAnswer;
+use App\Services\Tickets\Actor;
+use App\Services\Webhooks\WebhookDispatcher;
 use App\Support\Workspaces\WorkspaceRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -79,8 +81,9 @@ class QuestionController extends Controller
     /**
      * PATCH any of text, context, type, asked_by, state, answer_choice, answer_text.
      * Giving an answer sets state=answered + answered_at=now; state=open clears the answer fields.
+     * A new answer sends question.answered (webhooks) as the token's agent, when it has one (never to itself).
      */
-    public function update(Request $request, string $id): JsonResponse
+    public function update(Request $request, WebhookDispatcher $webhooks, string $id): JsonResponse
     {
         $question = Question::query()->findOrFail($id);
         $data = $request->validate([
@@ -113,6 +116,9 @@ class QuestionController extends Controller
             QuestionAnswer::check($question->type, $question->answer_choice, $question->answer_text);
         }
         $question->save();
+        if ($answering && $question->state === 'answered') {
+            $webhooks->questionAnswered($question, rescue(fn () => Actor::fromApi($request), null, false));
+        }
 
         return response()->json(['data' => $question->fresh()->toView()]);
     }

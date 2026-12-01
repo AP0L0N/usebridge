@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Agents\AgentInstructions;
+use App\Services\Tickets\Actor;
+use App\Services\Webhooks\WebhookDispatcher;
 use App\Support\Workspaces\CurrentWorkspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +31,7 @@ class AgentsController extends Controller
             'initials' => self::initials((string) ($a['name'] ?: $a['fullName'])),
         ], $this->instructions->list());
 
-        return Inertia::render('Agents/Index', ['agents' => $agents]);
+        return Inertia::render('Agents/Index', ['agents' => $agents, 'canManageWebhooks' => self::canEdit()]);
     }
 
     /** "Ava" → "AV", "Sam Rivera" → "SR" (two letters, upper case). */
@@ -43,8 +45,11 @@ class AgentsController extends Controller
         return mb_strtoupper($letters);
     }
 
-    /** {description}. 403 unless the workspace owner, 404 for an agent this workspace does not know. */
-    public function saveInstructions(Request $request, string $agentId): JsonResponse
+    /**
+     * {description}. 403 unless the workspace owner, 404 for an agent this workspace does not know. The agent hears
+     * about the new text through its webhook (agent.instructions_updated).
+     */
+    public function saveInstructions(Request $request, WebhookDispatcher $webhooks, string $agentId): JsonResponse
     {
         abort_unless(self::canEdit(), 403, 'Only the workspace owner can edit agent instructions.');
         abort_unless($this->instructions->knows($agentId), 404);
@@ -56,6 +61,7 @@ class AgentsController extends Controller
         /** @var User $user */
         $user = $request->user();
         $edit = $this->instructions->propose($user, $agentId, $data['description']);
+        $webhooks->instructionsUpdated($edit, Actor::forUser($user));
 
         return response()->json(['data' => AgentInstructions::presentEdit($edit)], 201);
     }
