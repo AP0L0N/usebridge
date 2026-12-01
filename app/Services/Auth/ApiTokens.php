@@ -17,7 +17,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 /**
  * A user's own API tokens (docs/MULTI-USER-PLAN.md §4). Sanctum, sha256 at rest; the plaintext is returned once.
  *
- * - Scope -> abilities: read = boards:read; write = boards:read/write, status:write, agents:write, plus usage:write /
+ * - Scope -> abilities: read = boards:read; write = boards:read/write, status:write, agents:write, webhooks:manage, plus usage:write /
  *   polymarket:write only when the workspace has that feature (polymarket:write also only for the workspace owner; the
  *   /api/polymarket routes check the owner again on every request). The UI never issues '*' / 'ceo'.
  * - Expiry 30 / 90 / 365 days or none -> expires_at (Sanctum rejects expired tokens).
@@ -41,7 +41,7 @@ final class ApiTokens
         }
 
         return [
-            'boards:read', 'boards:write', 'status:write', 'agents:write',
+            'boards:read', 'boards:write', 'status:write', 'agents:write', 'webhooks:manage',
             ...($workspace->hasFeature(Workspace::FEATURE_USAGE_UPLOAD) ? ['usage:write'] : []),
             ...($workspace->hasFeature(Workspace::FEATURE_POLYMARKET) && $user !== null && $workspace->isOwnedBy($user) ? ['polymarket:write'] : []),
         ];

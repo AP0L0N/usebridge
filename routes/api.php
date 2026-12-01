@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\AgentInstructionController;
+use App\Http\Controllers\Api\AgentWebhookController;
 use App\Http\Controllers\Api\BoardController;
 use App\Http\Controllers\Api\CeoQueueCompatController;
 use App\Http\Controllers\Api\LabelController;
@@ -92,6 +93,16 @@ Route::middleware(['auth:sanctum', ResolveTokenWorkspace::class, ExpandTicketRef
     Route::get('agents', [AgentController::class, 'index'])->name('api.agents.index');
     Route::post('agents', [AgentController::class, 'store'])->name('api.agents.store');
     Route::patch('agents/{id}', [AgentController::class, 'update'])->name('api.agents.update');
+
+    // The calling agent's own outgoing webhook (docs/API-WEBHOOKS.md): webhooks:manage on every method (reads too).
+    Route::prefix('agents/me/webhook')->name('api.agent-webhook.')->controller(AgentWebhookController::class)->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::put('/', 'update')->name('update');
+        Route::delete('/', 'destroy')->name('destroy');
+        Route::post('rotate-secret', 'rotateSecret')->name('rotate-secret');
+        Route::post('test', 'test')->middleware('throttle:10,1')->name('test');
+        Route::get('deliveries', 'deliveries')->name('deliveries');
+    });
 
     // Agent instructions sync (docs/agent-instructions-sync.md): workspace owner tokens only. Reads boards:read,
     // writes agents:write. Saving an edit in Bridge never changes the agent; the daily sync applies it.

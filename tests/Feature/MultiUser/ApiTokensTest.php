@@ -79,7 +79,7 @@ class ApiTokensTest extends TestCase
     #[Test]
     public function write_scope_includes_usage_and_polymarket_only_with_the_workspace_feature(): void
     {
-        $base = ['boards:read', 'boards:write', 'status:write', 'agents:write'];
+        $base = ['boards:read', 'boards:write', 'status:write', 'agents:write', 'webhooks:manage'];
         $tilens = app(CurrentWorkspace::class)->default();
         $marta = $this->marta();
 
