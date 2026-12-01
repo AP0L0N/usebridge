@@ -268,3 +268,37 @@
 .bu .ag-empty h2 { margin: 0 0 var(--space-8); }
 .bu .ag-empty p { margin: 0; color: var(--ink-600); }
 @media (max-width: 720px) { .bu .ag-row { padding: var(--space-16); gap: var(--space-12); } .bu .ag-avi { width: 48px; height: 48px; font-size: 15px; } }
+
+/* Agent webhooks (/agents/webhooks, Pages/Agents/Webhooks.tsx): agent list beside the editor and the delivery log. No motion. */
+.bu .wh-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--space-24); align-items: start; padding-bottom: var(--space-48); }
+@media (max-width: 860px) { .bu .wh-layout { grid-template-columns: minmax(0, 1fr); } }
+.bu .wh-main { display: grid; gap: var(--space-24); min-width: 0; }
+.bu .wh-agents h2 { margin: 0 0 var(--space-12); }
+.bu .wh-agents ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.bu .wh-agents a { display: grid; gap: 2px; min-height: var(--tap-min); padding: var(--space-8) var(--space-12); border-radius: var(--radius-md); border: 1px solid transparent; color: var(--ink-950); text-decoration: none; }
+.bu .wh-agents a:hover { background: var(--paper); }
+.bu .wh-agents a[aria-current="page"] { background: var(--paper); border-color: var(--line); }
+.bu .wh-agents a:focus-visible { outline: 2px solid var(--ink-950); outline-offset: 2px; }
+.bu .wh-agent-name { font-weight: 500; }
+.bu .wh-agent-meta { color: var(--ink-600); font-size: 12px; overflow-wrap: anywhere; }
+.bu .wh-form { display: grid; gap: var(--space-16); }
+.bu .wh-field { display: grid; gap: var(--space-4); }
+.bu .wh-field label, .bu .wh-events legend { font-weight: 500; }
+.bu .wh-field input { width: 100%; box-sizing: border-box; min-height: var(--tap-min); font: inherit; font-size: max(1rem, 14px); padding: 0 var(--space-12); border: 1px solid var(--ink-600); border-radius: var(--radius-md); background: var(--surface); color: var(--ink-950); }
+.bu .wh-field input:focus-visible, .bu .wh-check input:focus-visible { outline: 2px solid var(--ink-950); outline-offset: 2px; }
+.bu .wh-field input[aria-invalid="true"] { border-color: var(--danger, #B42318); }
+.bu .wh-hint { margin: 0; color: var(--ink-600); font-size: 13px; }
+.bu .wh-check { display: flex; align-items: center; gap: var(--space-8); min-height: var(--tap-min); }
+.bu .wh-check input { margin: 0; width: 18px; height: 18px; accent-color: var(--ink-950); cursor: pointer; }
+.bu .wh-events { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-8) var(--space-16) var(--space-12); margin: 0; }
+.bu .wh-once { display: grid; gap: var(--space-8); justify-items: start; }
+.bu .wh-once p { margin: 0; }
+.bu .wh-secret { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.bu .wh-table { overflow: auto; max-inline-size: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.bu .wh-table:focus-visible { outline: 2px solid var(--ink-950); outline-offset: 2px; }
+.bu .wh-table table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.bu .wh-table th { text-align: left; white-space: nowrap; }
+.bu .wh-table td { white-space: nowrap; }
+.bu .wh-table td.wh-err { white-space: normal; min-width: 200px; overflow-wrap: anywhere; }
+.bu .wh-st-delivered { color: var(--ok); font-weight: 500; }
+.bu .wh-st-failed { color: var(--danger, #B42318); font-weight: 500; }

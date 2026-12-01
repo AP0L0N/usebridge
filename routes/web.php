@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AgentsController;
+use App\Http\Controllers\AgentWebhookController;
 use App\Http\Controllers\Auth\AccountDeletionController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
@@ -188,6 +189,14 @@ Route::middleware(EnsureUserWorkspace::class)->group(function () {
         ->middleware('throttle:30,1')
         ->name('usage.agent.instructions');
     Route::get('/agents', [AgentsController::class, 'index'])->name('agents');
+    // Agent webhooks (docs/API-WEBHOOKS.md): the workspace owner edits any agent's webhook (403 for others).
+    Route::get('/agents/webhooks', [AgentWebhookController::class, 'index'])->name('agents.webhooks');
+    Route::middleware('throttle:30,1')->prefix('/agents/webhooks/{agentId}')->where(['agentId' => '[A-Za-z0-9_-]{1,64}'])->group(function () {
+        Route::put('/', [AgentWebhookController::class, 'update'])->name('agents.webhooks.update');
+        Route::delete('/', [AgentWebhookController::class, 'destroy'])->name('agents.webhooks.destroy');
+        Route::post('/rotate-secret', [AgentWebhookController::class, 'rotateSecret'])->name('agents.webhooks.rotate-secret');
+        Route::post('/test', [AgentWebhookController::class, 'test'])->name('agents.webhooks.test');
+    });
     // Cursor dashboard CSV export (individual plan): the workspace owner only; 404 for others.
     Route::post('/usage/cursor-csv', [CursorCsvController::class, 'store'])->middleware('throttle:cursor-csv')->name('usage.cursor-csv');
     // Polymarket desk: hidden behind BRIDGE_FEATURE_POLYMARKET (off = redirect to /portfolio); when on, only workspaces

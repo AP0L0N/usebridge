@@ -85,6 +85,7 @@ export const S = {
   'agent.noUsage.title': 'No usage files mention this agent yet.',
   'agent.noUsage.body': 'Its profile is synced; usage estimates show up here once a usage file includes it.',
   'agents.title': 'Agents',
+  'agents.webhooks': 'Webhooks',
   'agents.summary': 'The agents of this workspace, as sent by the agents sync. Open one to see its details and usage.',
   'agents.tile': '{name}, {title}. Open details and usage',
   'agents.tile.noTitle': '{name}. Open details and usage',

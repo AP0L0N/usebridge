@@ -9,7 +9,7 @@ import type { AgentListRow } from '../../lib/usage';
  * circle, Geist Mono initials), the name (opens the unchanged detail page /usage/agents/{id}), the title and the full
  * description.
  */
-export default function AgentsIndex({ agents }: { agents: AgentListRow[] }) {
+export default function AgentsIndex({ agents, canManageWebhooks = false }: { agents: AgentListRow[]; canManageWebhooks?: boolean }) {
   return (
     <>
       <Head title={t('agents.title')} />
@@ -21,6 +21,7 @@ export default function AgentsIndex({ agents }: { agents: AgentListRow[] }) {
               <h1>{t('agents.title')}</h1>
               <p className="summary">{t('agents.summary')}</p>
             </div>
+            {canManageWebhooks && <Link className="btn" href="/agents/webhooks">{t('agents.webhooks')}</Link>}
           </div>
           {agents.length === 0 ? (
             <section className="ag-empty">
