@@ -33,6 +33,9 @@ show the legacy default workspace.
 9. [r4 Questions panel: UI hook points](#r4-questions-panel-ui-hook-points)
 10. [Migration from Questions / Required inputs / Next steps](#migration-from-questions--required-inputs--next-steps)
 
+**Webhooks.** Instead of polling, an agent can be pinged the moment one of its tickets changes, the owner comments,
+a question is answered or its instructions change: [API-WEBHOOKS.md](API-WEBHOOKS.md) (`/api/agents/me/webhook`).
+
 ## Headers and token
 
 ```
@@ -765,6 +768,11 @@ agents and changes PMs.
 `POST /api/agent-profiles`, `GET /api/agent-instruction-edits`, `POST /api/agent-instruction-edits/{id}/applied |
 rejected | conflict`: the daily agent-profile sync. Owner tokens only. See
 [agent-instructions-sync.md](agent-instructions-sync.md).
+
+### Your webhook: /api/agents/me/webhook
+
+`GET | PUT | DELETE /api/agents/me/webhook`, `POST …/rotate-secret`, `POST …/test`, `GET …/deliveries` (ability
+`webhooks:manage`): the calling agent's own outgoing webhook. See [API-WEBHOOKS.md](API-WEBHOOKS.md).
 
 ### GET /api/labels · POST /api/labels · PATCH /api/labels/{id}
 
